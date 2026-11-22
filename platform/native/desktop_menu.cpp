@@ -3,6 +3,8 @@
  * Shown on a plain start (no test script, no --no-launcher) or with --mobile-menu; --launcher keeps the old one.
  * The pictures: the ui/ folder beside the program, else XMEN2_UI_DIR, else the project's android/ui. */
 #include "android_menu_ui.h"
+#include "hd_pack.h"
+#include "native.h"
 #include "imgui.h"
 #include "imgui_impl_sdl2.h"
 #include "imgui_impl_sdlrenderer2.h"
@@ -94,18 +96,38 @@ bool run(std::string *opts)
     MenuUi ui;
     bool play = false, quit = false;
     const int lang0 = g_menu_lang;
+    /* the HD pack: checked while the menu shows; a new one is offered once (XMEN2_PACK_CHECK=0: never) */
+    const char *hd_env = getenv("XMEN2_HD_DIR"), *pk = getenv("XMEN2_PACK_CHECK");
+    if (!(pk && *pk == '0')) {
+        std::string exe;   /* options_exe_dir isn't set yet (the options are read after this menu) */
+        if (char *bp = SDL_GetBasePath()) { exe = bp; SDL_free(bp); }
+        while (!exe.empty() && (exe.back() == '/' || exe.back() == '\\')) exe.pop_back();
+        hdpack_check(hd_env && *hd_env ? std::string(hd_env) : exe + "/hdtex");
+    }
     while (!play && !quit) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             ImGui_ImplSDL2_ProcessEvent(&e);
             if (e.type == SDL_QUIT || (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_ESCAPE)) quit = true;
-            if (e.type == SDL_KEYDOWN && (e.key.keysym.scancode == SDL_SCANCODE_RETURN || e.key.keysym.scancode == SDL_SCANCODE_KP_ENTER)) play = true;
+            if (e.type == SDL_KEYDOWN && (e.key.keysym.scancode == SDL_SCANCODE_RETURN || e.key.keysym.scancode == SDL_SCANCODE_KP_ENTER)) {
+                int ph = hdpack_phase();
+                if (ph != HDP_OFFER && ph != HDP_DOWNLOADING && ph != HDP_FAILED) play = true;
+            }
         }
         ImGui_ImplSDLRenderer2_NewFrame();
         ImGui_ImplSDL2_NewFrame();
         ImGui::NewFrame();
         SDL_GetRendererOutputSize(r, &ww, &wh);
-        if (menu_ui_main(ww, wh, &ui, tex, k_chars, (int)(sizeof k_chars / sizeof *k_chars), k_stages,
+        const int ph = hdpack_phase();
+        if (ph == HDP_OFFER && getenv("XMEN2_PACK_AUTO")) hdpack_download();   /* scripted installs and tests */
+        if (ph == HDP_OFFER || ph == HDP_DOWNLOADING || ph == HDP_FAILED) {
+            int mode = ph == HDP_DOWNLOADING ? 1 : ph == HDP_FAILED ? 2 : 0;
+            int a = menu_ui_pack(ww, wh, nullptr, mode, hdpack_need_bytes(), hdpack_has_pack(), hdpack_progress());
+            if (a == 1) hdpack_download();
+            else if (a == 2) hdpack_skip();
+            else if (a == 3) hdpack_cancel();
+            play = false;
+        } else if (menu_ui_main(ww, wh, &ui, tex, k_chars, (int)(sizeof k_chars / sizeof *k_chars), k_stages,
                          (int)(sizeof k_stages / sizeof *k_stages), k_lives, (int)(sizeof k_lives / sizeof *k_lives)))
             play = true;
         ImGui::Render();
@@ -114,6 +136,7 @@ bool run(std::string *opts)
         ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), r);
         SDL_RenderPresent(r);
     }
+    if (hdpack_phase() == HDP_DOWNLOADING) hdpack_cancel();   /* closed during the download: the parts done stay */
     if (g_menu_lang != lang0)
         if (FILE *f = fopen(lang_path().c_str(), "w")) { fputs(menu_lang_code(g_menu_lang), f); fclose(f); }
     char b[256];

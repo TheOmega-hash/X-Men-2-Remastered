@@ -575,6 +575,65 @@ bool menu_ui_need_rom(int ww, int wh, SDL_Texture *bg, const char *status)
     return hit;
 }
 
+/* a plain button (the second choice of a screen) */
+static bool ghost(ImDrawList *dl, const char *id, ImVec2 a, ImVec2 b, const char *s, float tsz)
+{
+    bool held;
+    bool hit = tap(id, a, b, &held);
+    float rd = U * 2.2f;
+    dl->AddRectFilled(a, b, held ? IM_COL32(255, 255, 255, 40) : IM_COL32(255, 255, 255, 16), rd);
+    dl->AddRect(a, b, IM_COL32(200, 210, 235, 140), rd, 0, std::max(1.0f, U * 0.2f));
+    float z = fit(tsz, s, (b.x - a.x) - U * 3);
+    ImVec2 ts = tsize(z, s);
+    text(dl, z, ImVec2((a.x + b.x - ts.x) / 2, (a.y + b.y - ts.y) / 2), IM_COL32(225, 230, 245, 255), s, 0, true);
+    return hit;
+}
+
+int menu_ui_pack(int ww, int wh, SDL_Texture *bg, int mode, long long bytes, bool update, float progress)
+{
+    U = wh / 100.0f;
+    const char *msg = mode == 1 ? tr(T_PACK_RESUME) : mode == 2 ? tr(T_PACK_FAILED) : tr(T_PACK_MSG);
+    float cw = std::min((float)ww - 2 * std::max(U * 3.5f, ww * 0.03f), U * 100), pad = U * 4.5f;
+    float wrap = cw - 2 * pad, ms = U * 2.9f, mh = tsize(ms, msg, wrap).y;
+    float card_h = pad + U * 10 + mh + U * 6 + U * 12 + pad;
+    ImDrawList *dl = simple_screen(ww, wh, bg, card_h);
+    ImVec2 a = g_card_a, b = g_card_b;
+    float x0 = a.x + pad, x1 = b.x - pad, y = a.y + pad - U * 0.5f;
+    label(dl, ImVec2(x0, y), tr(T_PACK_LABEL), IM_COL32(255, 196, 40, 255));
+    const char *title = mode == 1 ? tr(T_PACK_LOADING) : update ? tr(T_PACK_UPDATE) : tr(T_PACK_TITLE);
+    text(dl, fit(U * 4.4f, title, x1 - x0), ImVec2(x0, y + U * 3.8f), IM_COL32_WHITE, title, 0, true);
+    y += U * 10;
+    text(dl, ms, ImVec2(x0, y), mode == 2 ? IM_COL32(255, 140, 120, 255) : IM_COL32(190, 198, 220, 255), msg, 0, false, false, wrap);
+    y += mh + U * 2;
+    char sz[48];
+    snprintf(sz, sizeof sz, bytes >= (1LL << 30) ? "%.1f GB" : "%.0f MB", bytes >= (1LL << 30) ? bytes / 1073741824.0 : bytes / 1048576.0);
+    int r = 0;
+    float t = (float)ImGui::GetTime(), by = b.y - pad - U * 12;
+    if (mode == 1) {   /* downloading: the bar, the size, cancel */
+        float bh = U * 2.4f, py = y + U * 1.5f;
+        progress = std::clamp(progress, 0.0f, 1.0f);
+        dl->AddRectFilled(ImVec2(x0, py), ImVec2(x1, py + bh), IM_COL32(255, 255, 255, 22), bh / 2);
+        float px = x0 + (x1 - x0) * progress;
+        if (px > x0 + bh) {
+            hgrad(dl, ImVec2(x0 + bh / 2, py), ImVec2(px - bh / 2, py + bh), IM_COL32(255, 150, 20, 255), IM_COL32(255, 222, 92, 255));
+            dl->AddCircleFilled(ImVec2(x0 + bh / 2, py + bh / 2), bh / 2, IM_COL32(255, 150, 20, 255), 24);
+            dl->AddCircleFilled(ImVec2(px - bh / 2, py + bh / 2), bh / 2, IM_COL32(255, 222, 92, 255), 24);
+        }
+        char pc[64];
+        snprintf(pc, sizeof pc, "%d%%  -  %s", (int)(progress * 100 + 0.5f), sz);
+        text(dl, U * 2.8f, ImVec2(x1, py - U * 4), IM_COL32(255, 210, 90, 255), pc, 1, true);
+        if (ghost(dl, "##pack_cancel", ImVec2(x0 + (x1 - x0) * 0.3f, by + U * 2), ImVec2(x1 - (x1 - x0) * 0.3f, b.y - pad), tr(T_PACK_CANCEL), U * 3.6f)) r = 3;
+    } else {           /* the offer (or a failure): download / play without */
+        float mid = x0 + (x1 - x0) * 0.6f;
+        char get[96];
+        snprintf(get, sizeof get, "%s  (%s)", tr(T_PACK_GET), sz);
+        if (cta(dl, "##pack_get", ImVec2(x0, by), ImVec2(mid - U * 1.5f, b.y - pad), get, U * 4.2f, t, false)) r = 1;
+        if (ghost(dl, "##pack_skip", ImVec2(mid + U * 1.5f, by), ImVec2(x1, b.y - pad), update ? tr(T_PACK_LATER) : tr(T_PACK_SKIP), U * 3.6f)) r = 2;
+    }
+    end_screen((float)ww, (float)wh, g_simple_m);
+    return r;
+}
+
 bool menu_ui_main(int ww, int wh, MenuUi *s, MenuTexFn tex, const MenuChoice *chars, int nch,
                   const MenuChoice *stages, int nst, const MenuChoice *lives, int nl)
 {

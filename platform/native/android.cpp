@@ -24,6 +24,7 @@
 #include "imgui_impl_sdlrenderer2.h"
 #include "launcher_fonts.h"
 #include "android_menu_ui.h"
+#include "hd_pack.h"
 #include "../../segagenesisrecomp/runner/video/genesis_bus.h"
 #include "xmen2_options.h"
 extern "C" {
@@ -301,6 +302,7 @@ static bool run_menu(std::string *opts)
         if (file_size(s_base + "/" + f.first) != f.second) todo.push_back(f);
     size_t done = 0;
     MenuUi ui;   /* hero, stage, lives, HD, wide view: chosen in android_menu_ui.cpp */
+    hdpack_check(s_base + "/hdtex");   /* the HD pack from GitHub: checked while the menu shows */
     bool play = false, quit = false;
     int lang_saved = g_menu_lang;
     while (!play && !quit) {
@@ -321,7 +323,13 @@ static bool run_menu(std::string *opts)
         ImGui::NewFrame();
         SDL_GetRendererOutputSize(r, &ww, &wh);
         if (done < todo.size()) menu_ui_copying(ww, wh, bg, todo.empty() ? 1.0f : (float)done / (float)todo.size());
-        else if (!rom_present()) {   /* first the player's own copy of the game */
+        else if (int ph = hdpack_phase(); ph == HDP_OFFER || ph == HDP_DOWNLOADING || ph == HDP_FAILED) {
+            int a = menu_ui_pack(ww, wh, bg, ph == HDP_DOWNLOADING ? 1 : ph == HDP_FAILED ? 2 : 0, hdpack_need_bytes(),
+                                 hdpack_has_pack(), hdpack_progress());
+            if (a == 1) hdpack_download();
+            else if (a == 2) hdpack_skip();
+            else if (a == 3) hdpack_cancel();
+        } else if (!rom_present()) {   /* first the player's own copy of the game */
             std::string st = rom_status();
             if (menu_ui_need_rom(ww, wh, bg, st.c_str())) pick_rom();
         } else if (menu_ui_main(ww, wh, &ui, menu_tex, k_chars, (int)(sizeof k_chars / sizeof *k_chars), k_stages,
@@ -334,6 +342,7 @@ static bool run_menu(std::string *opts)
         SDL_RenderPresent(r);
         if (g_menu_lang != lang_saved) { lang_saved = g_menu_lang; lang_save(); }   /* the picker changed it */
     }
+    if (hdpack_phase() == HDP_DOWNLOADING) hdpack_cancel();
     const int ch = ui.ch, stg = ui.stg, lives = ui.lives;
     const bool hd = ui.hd, wide = ui.wide;
     char b[256];

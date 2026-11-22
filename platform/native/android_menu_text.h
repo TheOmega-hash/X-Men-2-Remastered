@@ -79,5 +79,16 @@ enum MenuText {
     T_P_OUT_SUB,
     T_P_QUIT_AGAIN,
     T_P_IN_PLAY,
+    T_PACK_LABEL,
+    T_PACK_TITLE,
+    T_PACK_UPDATE,
+    T_PACK_MSG,
+    T_PACK_GET,
+    T_PACK_SKIP,
+    T_PACK_LATER,
+    T_PACK_LOADING,
+    T_PACK_RESUME,
+    T_PACK_FAILED,
+    T_PACK_CANCEL,
     T_COUNT
 };

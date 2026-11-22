@@ -33,6 +33,9 @@ void menu_ui_shutdown(void);
 /* one screen per frame, between ImGui::NewFrame and ImGui::Render. bg: the backdrop of the first two (may be null) */
 void menu_ui_copying(int ww, int wh, SDL_Texture *bg, float progress);
 bool menu_ui_need_rom(int ww, int wh, SDL_Texture *bg, const char *status);   /* true: open the file picker */
+/* the HD pack (hd_pack.cpp): mode 0 the offer, 1 downloading (progress 0..1), 2 failed; bytes: the download's size,
+   update: the folder already has art. Returns 0, 1 download, 2 skip/later, 3 cancel */
+int menu_ui_pack(int ww, int wh, SDL_Texture *bg, int mode, long long bytes, bool update, float progress);
 bool menu_ui_main(int ww, int wh, MenuUi *s, MenuTexFn tex, const MenuChoice *chars, int nch,
                   const MenuChoice *stages, int nst, const MenuChoice *lives, int nl);   /* true: JOGAR */
 

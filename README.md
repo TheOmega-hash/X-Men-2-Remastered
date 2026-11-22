@@ -17,6 +17,11 @@ like the character select, stay 4:3). The HD art is a separate download, not par
 repository; without it the game runs with the original graphics. See
 [docs/HD_TEXTURES.md](docs/HD_TEXTURES.md).*
 
+**The HD pack downloads itself.** On its first start the game offers the pack from
+[TheOmega-hash/xmen2-hd-pack](https://github.com/TheOmega-hash/xmen2-hd-pack/releases/latest)
+(3.0 GB on PC, 1.0 GB on phones), resumes a broken download, checks every part's SHA-256, and later
+downloads only the parts that changed. `tools/make_hd_pack.py` builds a release from an art folder.
+
 **You need your own copy of the game.** Nothing of the cartridge is in this repository or
 in the downloads. The port reads the graphics, sound and levels from your ROM file every time
 it starts, and refuses any file but the USA/Europe cartridge (SHA-1
