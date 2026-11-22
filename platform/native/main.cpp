@@ -45,6 +45,13 @@
 #include <string>
 #include <vector>
 
+#include "hd.h"
+#if defined(__ANDROID__)
+#include <SDL_main.h>   /* main() is SDL_main, called by SDLActivity */
+bool android_prepare(int *argc, char ***argv);   /* android.cpp: the menu, the data */
+#else
+bool desktop_menu_prepare(int *argc, char ***argv);   /* desktop_menu.cpp: the Android start menu on the PC */
+#endif
 #include "host_sdl.h"
 #include "native.h"
 #include "sample_retime.h"
@@ -499,7 +506,11 @@ extern "C" void plat_scanline(int row, const uint32_t *argb, int width)
     memcpy(s_target[row], argb, (size_t)n * sizeof(uint32_t));
 }
 
-extern "C" void plat_scan_target(uint32_t *fb) { s_target = fb ? (uint32_t (*)[FB_W])fb : s_fb; }
+extern "C" void plat_scan_target(uint32_t *fb)
+{
+    s_target = fb ? (uint32_t (*)[FB_W])fb : s_fb;
+    hd_set_target(fb ? fb : &s_fb[0][0]);   /* hd_textures: the HD picture goes with its 1x one */
+}
 
 static uint64_t fb_hash(int w, int h)
 {
@@ -600,6 +611,17 @@ static void script_pads(uint64_t frame, uint16_t pad[4])
     }
 }
 
+/* Optional demo replay: return the pad to the player after the scripted frames. */
+static bool script_active(uint64_t frame)
+{
+    if (s_script.empty()) return false;
+    static const bool release = getenv("XMEN2_SCRIPT_RELEASE") != nullptr;
+    if (!release || !s_interactive) return true;
+    uint64_t total = 0;
+    for (const PadSpan &p : s_script) total += p.frames;
+    return frame <= total;
+}
+
 /* Netplay: a seat's own pad for a runner frame, column `col` of its script, or (played) the
    keyboard and first controller; the published rows of every seat for the frame being run. */
 static bool s_np_pads;
@@ -607,7 +629,7 @@ static uint16_t s_np_pad[4];
 uint16_t main_local_pad(uint64_t frame, int col)
 {
     uint16_t pad[4] = { 0, 0, 0, 0 };
-    if (!s_script.empty()) script_pads(frame, pad);
+    if (script_active(frame)) script_pads(frame, pad);
     else if (s_interactive) { host_input(pad); return pad[0]; }
     return pad[col & 3];
 }
@@ -617,8 +639,8 @@ extern "C" void plat_frame_begin(uint64_t frame)
 {
     uint16_t pad[4] = { 0, 0, 0, 0 };
     if (s_np_pads) memcpy(pad, s_np_pad, sizeof pad);
-    else if (s_interactive && s_script.empty()) host_input(pad);
-    else if (!s_script.empty()) {
+    else if (s_interactive && !script_active(frame)) host_input(pad);
+    else if (script_active(frame)) {
         if (s_interactive) {   /* a window replaying a script: its events still read (else Windows calls it
                                   "Not Responding"; Esc and the hotkeys work), its pads the script's */
             uint16_t live[4];
@@ -684,6 +706,7 @@ extern "C" void plat_frame_end(uint64_t frame)
     }
     if (quiet()) return;   /* the probe's first pass, a rollback's replay: nothing is shown or ends */
     maybe_shot(frame);
+    hd_shot_if_wanted(frame);   /* XMEN2_HD_SHOTS */
     capture_video_frame(&s_fb[0][0], FB_W, machine_screen_width(), machine_screen_height());   /* XMEN2_CAPTURE */
     if (s_ftimes) {
         auto now = std::chrono::steady_clock::now();
@@ -1125,8 +1148,14 @@ int main(int argc, char **argv)
     bool session = false, no_render = false, no_pixels = false, scan_first = false;
     int launcher = -1;   /* --launcher 1, --no-launcher 0, else xmen2.ini's [launcher] show */
     uint64_t seed = 0;
+#if defined(__ANDROID__)
+    if (!android_prepare(&argc, &argv)) return 0;
+#else
+    if (!desktop_menu_prepare(&argc, &argv)) return 0;
+#endif
     xm_install_crash_trace();   /* a host exception prints where and the stack (crash_win.cpp) */
     options_init(&argc, argv);   /* --options (phase 6), xmen2.ini; --options --json exits here */
+    hd_set_main(&s_fb[0][0]);    /* hd_textures: the main 1x buffer */
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--benchmark") && i + 1 < argc) s_benchmark = strtoull(argv[++i], nullptr, 10);
         else if (!strcmp(argv[i], "--input-script") && i + 1 < argc) script = argv[++i];

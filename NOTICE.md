@@ -20,7 +20,7 @@ grant any rights in the original game.
 
 | Component | Role | License |
 |---|---|---|
-| [segagenesisrecomp](https://github.com/mstan/segagenesisrecomp) (Matthew Stan), submodule `segagenesisrecomp/` (fork `crabsmack/segagenesisrecomp`) | The recompiler and engine the port grew from | PolyForm Noncommercial 1.0.0, so **builds of this port may not be used commercially** |
+| [segagenesisrecomp](https://github.com/mstan/segagenesisrecomp) (Matthew Stan), submodule `segagenesisrecomp/` (fork `TheOmega-hash/segagenesisrecomp`, branch `xmen2-hd`, from `crabsmack/segagenesisrecomp`) | The recompiler and engine the port grew from | PolyForm Noncommercial 1.0.0, so **builds of this port may not be used commercially** |
 | [m68k-recomp-core](https://github.com/mstan/m68k-recomp-core), [z80-recomp-core](https://github.com/mstan/z80-recomp-core) | Recompiler cores (development; the native port has no 68000 left) | their own license files, in the submodules |
 | [ymfm](https://github.com/aaronsgiles/ymfm) (Aaron Giles) | YM2612 FM synthesis | BSD-3-Clause |
 | [superzazu/z80](https://github.com/superzazu/z80) | Z80 sound CPU | MIT |
@@ -32,6 +32,7 @@ grant any rights in the original game.
 | [Dear ImGui](https://github.com/ocornut/imgui) (Omar Cornut) | The launcher's interface, v1.92.9b vendored in `platform/native/external/imgui/` | MIT |
 | [Karla](https://github.com/googlefonts/karla) (Jonathan Pinhorn, the Karla Project Authors) | The launcher's text font, built into the program | SIL Open Font License 1.1 |
 | [Roboto](https://github.com/googlefonts/roboto) (Christian Robertson) | The launcher's title font, built into the program | Apache License 2.0 |
+| [stb_image, stb_image_write](https://github.com/nothings/stb) (Sean Barrett), vendored in `platform/native/external/stb/` | Reading and writing the HD texture PNGs | Public domain (MIT alternative) |
 | [clowncommon](https://github.com/Clownacy/clowncommon), [tomlc99](https://github.com/cktan/tomlc99) | Engine helpers, TOML parsing | ISC, MIT |
 | [xmen2disasm](https://github.com/crabsmack/xmen2disasm) | The disassembly (submodule) | MIT, see its NOTICE.md |
 

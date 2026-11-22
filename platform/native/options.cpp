@@ -85,6 +85,11 @@ static OptDef s_defs[] = {
        intentionally, I'd default to 3438"; 2026-10-31: "make the ym26 the default, not the 34") */
     { "fm_chip", { "ym2612", "ym3438", nullptr },
       "the FM sound chip modelled, on every sound machine (music, effects and samples): ym2612 = the YM2612, the Mega Drive's chip (the original); ym3438 = the YM3438, the same chip without the YM2612's DAC distortion (the ladder effect)", "ym2612" },
+    /* hd textures: a folder of PNGs in place of the game's tiles, the picture at 2-4x (hd.cpp, docs/HD_TEXTURES.md) */
+    { "hd_textures", { "0", "2", "3", "4", nullptr },
+      "the picture drawn at 2, 3 or 4 times the Genesis's resolution, with the PNGs of the hdtex folder (beside the program) in place of the game's 8x8 tiles, and the original's pixels, enlarged, where there is none; 0 = the original picture", "0" },
+    { "hd_dump", { "0", "1", nullptr },
+      "for making HD textures: the tiles the game draws are saved to hdtex/_dump as the player sees them, and F8 saves the frame on the screen (with where each pixel's tile is) to hdtex/_snap, to paint over", "0" },
     /* (the user, 2026-10-30: "likewise, default on, separate option") */
     { "sample_smooth", { "1", "0", nullptr },
       "the sound driver's samples with a straight line between each value and the next at the chip's own rate, where the original holds each value until the next (a stair-step); with sample_retime=0 the lines lead to the values at the driver's times; 0 = held (the original)", "1" },
@@ -191,6 +196,8 @@ static void apply(void)
     g_opt.sample_retime = find("sample_retime")->value == "1";
     g_opt.sample_smooth = find("sample_smooth")->value == "1";
     g_opt.fm_chip = find("fm_chip")->value == "ym3438";
+    g_opt.hd_textures = atoi(find("hd_textures")->value.c_str());
+    g_opt.hd_dump = find("hd_dump")->value == "1";
 }
 
 static std::string json_str(const std::string &s)
@@ -293,6 +300,7 @@ void options_set_widescreen(int on) { find("widescreen")->value = on ? "16:9" : 
 static bool presentation_only(const OptDef &d, bool ws_gameplay)
 {
     return !strcmp(d.name, "high_fps") || !strcmp(d.name, "pacing") || !strcmp(d.name, "music_voices") ||
+           !strcmp(d.name, "hd_textures") || !strcmp(d.name, "hd_dump") ||
            !strcmp(d.name, "sample_retime") ||
            !strcmp(d.name, "sample_smooth") || !strcmp(d.name, "fm_chip") ||
            (!strcmp(d.name, "widescreen") && !ws_gameplay);

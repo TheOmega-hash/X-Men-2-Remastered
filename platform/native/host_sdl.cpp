@@ -17,11 +17,19 @@
  */
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
+#if defined(__ANDROID__)
+void touch_event(const SDL_Event &e);   /* android.cpp: the on-screen pad */
+uint16_t touch_pad(void);
+void touch_draw(SDL_Renderer *r, int w, int h);
+bool android_menu_wanted(void);
+bool android_ingame_menu(SDL_Renderer *r, void (*draw_game)(void));
+#endif
 #include <cmath>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <vector>
 
 extern "C" {
 #include "audio.h"
@@ -30,9 +38,12 @@ extern "C" {
 #include "genesis_clocks.h"
 #include "video/genesis_bus.h"
 }
+#include "hd.h"
 #include "host_sdl.h"
 #include "native.h"
 #include "osd_font.h"
+#include "xmen2_options.h"
+extern "C" int g_hd_fx_user;   /* hd.cpp: the light effects */
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -90,12 +101,16 @@ bool host_pick_rom(char *path, size_t cap)
 static SDL_Window *s_win;
 static SDL_Renderer *s_ren;
 static SDL_Texture *s_tex;
+static SDL_Texture *s_hdtex;
+static SDL_Texture *s_last_tex; static SDL_Rect s_last_src, s_last_dst;   /* the last picture shown (Android pause menu) */   /* hd_textures: the HD picture (S x the frame texture), made when drawn */
+static int s_hdtex_scale;
 static SDL_GameController *s_pad[4];   /* players 1-4 (3-4: phase 7, `players` 3 or 4) */
 static uint64_t s_next;          /* performance-counter time of the next frame */
 static double s_period;          /* counter ticks per frame */
 static bool s_at_started;        /* high_fps: the present clock has started */
 static double s_at_base;         /* high_fps: performance-counter ticks at t_us 0 */
 static int s_audio;
+static void loading_wait(void);   /* the stage art loading screen (below) */
 static bool s_rebuild;           /* the renderer's device was reset: make it again before drawing */
 static bool s_vsync;             /* pacing=display: the renderer presents on the refresh */
 static double s_disp_period;     /* counter ticks per refresh of the display the window opened on (0: unknown) */
@@ -110,6 +125,7 @@ static void ptrace_open(void);   /* XMEN2_PRESENT_TRACE (below, with draw) */
 static int make_renderer(void)
 {
     if (s_tex) { SDL_DestroyTexture(s_tex); s_tex = nullptr; }
+    if (s_hdtex) { SDL_DestroyTexture(s_hdtex); s_hdtex = nullptr; s_hdtex_scale = 0; }
     if (s_ren) { SDL_DestroyRenderer(s_ren); s_ren = nullptr; }
 #ifdef _WIN32
     SDL_SetHint(SDL_HINT_RENDER_DRIVER, "direct3d11");
@@ -194,6 +210,7 @@ int host_open(const char *title)
     if (!s_win) { fprintf(stderr, "[native] SDL window: %s\n", SDL_GetError()); return 0; }
     if (getenv("XMEN2_FULLSCREEN")) SDL_SetWindowFullscreen(s_win, SDL_WINDOW_FULLSCREEN_DESKTOP);   /* as F11 (measuring) */
     if (!make_renderer()) return 0;
+    hd_window_open();   /* hd_textures may draw (hd.cpp) */
     pads_scan();
     s_audio = audio_init((int)GENESIS_PSG_SAMPLE_RATE_NTSC) == 0;
     if (s_audio) audio_set_playback_enabled(1);
@@ -249,7 +266,10 @@ void host_input(uint16_t pads[4])
 {
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
-        if (e.type == SDL_QUIT || (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_ESCAPE)) {
+#if defined(__ANDROID__)
+        touch_event(e);
+#endif
+        if (e.type == SDL_QUIT || (e.type == SDL_KEYDOWN && (e.key.keysym.scancode == SDL_SCANCODE_ESCAPE))) {
             audio_close();
             SDL_Quit();
             exit(0);
@@ -261,8 +281,19 @@ void host_input(uint16_t pads[4])
             host_osd(full ? "FULLSCREEN" : "WINDOWED");
         }
         /* phase 6 R1: the two presentation options */
+        if (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_F8 && !e.key.repeat) hd_request_snapshot();
+        if (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_F7 && !e.key.repeat) hd_request_level();
         if (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_F9 && !e.key.repeat) options_toggle_high_fps();
         if (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_F10 && !e.key.repeat) options_toggle_widescreen();
+        if (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_F6 && !e.key.repeat) {   /* the remaster on/off, live */
+            static int hd_was = 0;
+            if (g_opt.hd_textures > 0) { hd_was = g_opt.hd_textures; g_opt.hd_textures = 0; host_osd("REMASTER HD: DESLIGADO (ORIGINAL)"); }
+            else { g_opt.hd_textures = hd_was > 0 ? hd_was : 4; host_osd("REMASTER HD: LIGADO"); }
+        }
+        if (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_F5 && !e.key.repeat) {   /* light effects on/off */
+            g_hd_fx_user = !g_hd_fx_user;
+            host_osd(g_hd_fx_user ? "LUZ E BRILHO: LIGADOS" : "LUZ E BRILHO: DESLIGADOS");
+        }
         if (e.type == SDL_RENDER_DEVICE_RESET) s_rebuild = true;
         /* high_fps=auto follows the window to another display's rate (the 16:9 view stays as it is) */
         if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_DISPLAY_CHANGED && options_high_fps_auto()) {
@@ -273,7 +304,20 @@ void host_input(uint16_t pads[4])
         }
         pad_event(e);
     }
+#if defined(__ANDROID__)
+    if (android_menu_wanted()) {   /* the pause menu: the game waits here */
+        if (!android_ingame_menu(s_ren, [] { if (s_last_tex) SDL_RenderCopy(s_ren, s_last_tex, &s_last_src, &s_last_dst); })) {
+            audio_close();
+            SDL_Quit();
+            exit(0);
+        }
+    }
+#endif
+    loading_wait();
     pads[0] = (uint16_t)(keyboard_pad() | controller_pad(s_pad[0]));
+#if defined(__ANDROID__)
+    pads[0] |= touch_pad();
+#endif
     pads[1] = controller_pad(s_pad[1]);
     pads[2] = controller_pad(s_pad[2]);
     pads[3] = controller_pad(s_pad[3]);
@@ -483,8 +527,92 @@ static void ptrace_row(uint64_t pre, uint64_t post)
             fs, g_opt.high_fps);
 }
 
+/* ---- the loading screen: a stage's HD art is still being read (hd_loading), the game waits ---------------
+   Black, a golden ring of dots turning and the word in the menus' language (8x8 font, scaled). */
+#if defined(__ANDROID__)
+extern int g_menu_lang;   /* android_menu_ui.cpp: LANG_PT, EN, ES, FR, DE, IT */
+#endif
+static const char *loading_word(void)
+{
+    static const char *const k[6] = { "CARREGANDO", "LOADING", "CARGANDO", "CHARGEMENT", "LADEN", "CARICAMENTO" };
+#if defined(__ANDROID__)
+    if (g_menu_lang >= 0 && g_menu_lang < 6) return k[g_menu_lang];
+#endif
+    return k[0];
+}
+static void show_last(void)   /* the last picture shown, again (a short load: no flash of the loading screen) */
+{
+    if (!s_ren) return;
+    SDL_SetRenderDrawColor(s_ren, 0, 0, 0, 255);
+    SDL_RenderClear(s_ren);
+    if (s_last_tex) SDL_RenderCopy(s_ren, s_last_tex, &s_last_src, &s_last_dst);
+    SDL_RenderPresent(s_ren);
+}
+static float s_load_fade = 1;   /* the loading screen over the last picture: 0 .. 1 */
+static void loading_frame(void)
+{
+    if (!s_ren) return;
+    int ww, wh;
+    if (SDL_GetRendererOutputSize(s_ren, &ww, &wh) != 0 || ww <= 0 || wh <= 0) return;
+    SDL_SetRenderDrawBlendMode(s_ren, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(s_ren, 0, 0, 0, 255);
+    SDL_RenderClear(s_ren);
+    if (s_load_fade < 1 && s_last_tex) {   /* fading in over the last picture */
+        SDL_RenderCopy(s_ren, s_last_tex, &s_last_src, &s_last_dst);
+        SDL_SetRenderDrawColor(s_ren, 0, 0, 0, (Uint8)(255 * s_load_fade));
+        SDL_RenderFillRect(s_ren, nullptr);
+    }
+    const float t = SDL_GetTicks() / 1000.0f, cx = ww * 0.5f, cy = wh * 0.46f, R = wh * 0.075f;
+    for (int i = 0; i < 12; i++) {   /* the ring: the head bright, the tail fading */
+        float a = (float)i / 12 * 6.2831853f, ph = fmodf(t * 1.6f - (float)i / 12 + 10.0f, 1.0f);
+        float k = 1.0f - ph, r = wh * (0.006f + 0.010f * k);
+        float x = cx + cosf(a - 1.5708f) * R, y = cy + sinf(a - 1.5708f) * R;
+        SDL_SetRenderDrawColor(s_ren, 255, (Uint8)(150 + 60 * k), 30, (Uint8)((50 + 205 * k * k) * s_load_fade));
+        SDL_FRect d = { x - r, y - r, r * 2, r * 2 };
+        SDL_RenderFillRectF(s_ren, &d);
+    }
+    const char *s = loading_word();
+    int n = (int)strlen(s);
+    float px = std::max(2.0f, floorf(wh / 150.0f)), tw = n * 8 * px, x0 = cx - tw / 2, y0 = cy + R + wh * 0.07f;
+    int dots = (int)(t * 2.5f) % 4;
+    for (int i = 0; i < n + dots; i++) {
+        unsigned char c = i < n ? (unsigned char)s[i] : '.';
+        if (c < 0x20 || c > 0x7E) continue;
+        for (int y = 0; y < 8; y++)
+            for (int x = 0; x < 8; x++)
+                if (k_osd_font[c - 0x20][y] >> x & 1) {
+                    SDL_SetRenderDrawColor(s_ren, 0, 0, 0, (Uint8)(200 * s_load_fade));   /* a shadow under each dot */
+                    SDL_FRect sh = { x0 + (i * 8 + x) * px + px * 0.5f, y0 + y * px + px * 0.5f, px, px };
+                    SDL_RenderFillRectF(s_ren, &sh);
+                    SDL_SetRenderDrawColor(s_ren, 240, 244, 255, (Uint8)(255 * s_load_fade));
+                    SDL_FRect d = { x0 + (i * 8 + x) * px, y0 + y * px, px, px };
+                    SDL_RenderFillRectF(s_ren, &d);
+                }
+    }
+    SDL_RenderPresent(s_ren);
+}
+/* host_input, before the game's next frame: while the art loads, the screen above and nothing played */
+static void loading_wait(void)
+{
+    if (!hd_loading()) return;
+    if (s_audio) audio_set_playback_enabled(0);
+    Uint64 t0 = SDL_GetTicks64();
+    while (hd_loading() && SDL_GetTicks64() - t0 < 60000) {   /* never forever: a minute at most */
+        SDL_Event e;
+        while (SDL_PollEvent(&e))
+            if (e.type == SDL_QUIT) { audio_close(); SDL_Quit(); exit(0); }
+        Uint64 dt = SDL_GetTicks64() - t0;
+        if (dt < 200) show_last();   /* most loads end here: no flash */
+        else { s_load_fade = std::min(1.0f, (dt - 200) / 250.0f); loading_frame(); }
+        SDL_Delay(15);
+    }
+    fprintf(stderr, "[hd] waited %llu ms for the stage's art\n", (unsigned long long)(SDL_GetTicks64() - t0));
+    if (s_audio) audio_set_playback_enabled(1);
+}
+
 static void draw(const uint32_t *fb, int stride, int w, int h)
 {
+    if (hd_loading() && s_ren) { show_last(); return; }   /* the 1x picture of the frame that started the load: not shown */
     if ((s_rebuild || s_draw_fails >= 30) && !make_renderer()) return;
     if (!s_ren || !s_tex) return;
     /* testing: XMEN2_OSD_TEST=N:TEXT shows TEXT at the Nth picture drawn, which goes to
@@ -496,10 +624,36 @@ static void draw(const uint32_t *fb, int stride, int w, int h)
         host_osd(strchr(osd_test, ':') + 1);
         osd_dump = getenv("XMEN2_DUMP_DIR") != nullptr;
     }
+    const uint32_t *fb1 = fb;
     fb = osd_overlay(fb, &stride, w, h);
     if (osd_dump) host_screenshot((std::string(getenv("XMEN2_DUMP_DIR")) + "/osd.bmp").c_str(), fb, stride, w, h);
     SDL_Rect src = { 0, 0, w, h };
-    int bad = SDL_UpdateTexture(s_tex, &src, fb, stride * 4) != 0;
+    SDL_Texture *tex = s_tex;
+    int bad = 0;
+    HdBuffer hb;
+    if (hd_buffer_for(fb1, &hb)) {   /* hd_textures: this picture has an HD one */
+        const int S = hb.scale, hs = 512 * S;
+        if (s_hdtex && s_hdtex_scale != S) { SDL_DestroyTexture(s_hdtex); s_hdtex = nullptr; }
+        if (!s_hdtex) {
+            s_hdtex = SDL_CreateTexture(s_ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, hs, 480 * S);
+            if (s_hdtex) { SDL_SetTextureScaleMode(s_hdtex, SDL_ScaleModeLinear); s_hdtex_scale = S; }
+            else fprintf(stderr, "[native] hd_textures: SDL texture: %s\n", SDL_GetError());
+        }
+        if (s_hdtex) {
+            const uint32_t *px = hb.px;
+            static std::vector<uint32_t> stage;
+            if (fb != fb1) {   /* a hotkey's message: on a copy, the picture itself never has it */
+                stage.assign(hb.px, hb.px + (size_t)hs * h * S);
+                hd_osd_into(fb1, fb, stride, w, h, stage.data(), hs);
+                px = stage.data();
+            }
+            SDL_Rect hsrc = { 0, 0, w * S, h * S };
+            bad = SDL_UpdateTexture(s_hdtex, &hsrc, px, hs * 4) != 0;
+            tex = s_hdtex;
+            src = hsrc;
+        }
+    }
+    if (tex == s_tex) bad = SDL_UpdateTexture(s_tex, &src, fb, stride * 4) != 0;
     int ww, wh;
     if (SDL_GetRendererOutputSize(s_ren, &ww, &wh) != 0 || ww <= 0 || wh <= 0) { s_draw_fails++; return; }
     double sx = (double)ww / w, sy = (double)wh / (h * 1.0);
@@ -507,7 +661,11 @@ static void draw(const uint32_t *fb, int stride, int w, int h)
     SDL_Rect dst = { (int)((ww - w * s) / 2), (int)((wh - h * s) / 2), (int)(w * s), (int)(h * s) };
     SDL_SetRenderDrawColor(s_ren, 0, 0, 0, 255);
     SDL_RenderClear(s_ren);
-    bad |= SDL_RenderCopy(s_ren, s_tex, &src, &dst) != 0;
+    bad |= SDL_RenderCopy(s_ren, tex, &src, &dst) != 0;
+    s_last_tex = tex; s_last_src = src; s_last_dst = dst;
+#if defined(__ANDROID__)
+    touch_draw(s_ren, ww, wh);
+#endif
     uint64_t pre = s_ptrace ? SDL_GetPerformanceCounter() : 0;
     SDL_RenderPresent(s_ren);
     if (s_ptrace) ptrace_row(pre, SDL_GetPerformanceCounter());

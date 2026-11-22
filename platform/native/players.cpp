@@ -141,6 +141,7 @@ extern "C" void plat_hud_char(int k, int ch)
 {
     if (k >= 1 && k <= 4) s_hud_char[k - 1] = ch;
 }
+extern "C" int players_hud_char(int k) { return k >= 1 && k <= 4 ? s_hud_char[k - 1] : -1; }   /* the Android touch icons */
 
 /* HUD_UpdateHealthBars for player k: its health strip (Art_HUDTiles3: 9 bars, blinking at 2 or fewer)
    and meter (Art_HUDTiles2: charge / 4, at most 8, blinking past it), into its HUD tiles after the panel:

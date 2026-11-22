@@ -73,6 +73,10 @@ const std::vector<Shown> &shown_table()
         {"pacing", "Picture", "Frame pacing",
          "Experimental: show pictures on the display's refreshes (vsync). Timer: by the PC's clock, as before.",
          {{"timer", "Timer (default)"}, {"display", "Display refresh (experimental)"}, {"auto", "Auto (display refresh)"}}, false},
+        {"hd_textures", "Picture", "HD textures",
+         "The picture at 2, 3 or 4 times the original's resolution, with your own PNG art in the hdtex folder in place of "
+         "the game's tiles (the original's pixels, enlarged, where there is none). Off: the original picture. F6 switches the remaster on and off while playing, F5 its light effects.",
+         {{"0", "Off (original)"}, {"2", "2x"}, {"3", "3x"}, {"4", "4x"}}, false},
         {"music_voices", "Sound", "Music voices",
          "The music on sound chips of its own, so no part or sound effect takes its notes, and each player's part plays "
          "in full. The cartridge has one set of chips, and with two players or more the game thins each part.",
@@ -329,7 +333,7 @@ std::vector<int> display_order()
         for (int i = 0; i < options_count(); i++)
             if (!strcmp(options_name(i), s.key)) o.push_back(i);
     for (int i = 0; i < options_count(); i++)
-        if (!shown(options_name(i))) o.push_back(i);
+        if (!shown(options_name(i)) && strcmp(options_name(i), "hd_dump")) o.push_back(i);   /* hd_dump: a tool for making art, not shown */
     return o;
 }
 

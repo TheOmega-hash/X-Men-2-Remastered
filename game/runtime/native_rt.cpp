@@ -26,6 +26,9 @@
 #else
 #include <fcntl.h>
 #include <sys/mman.h>
+#if defined(__ANDROID__)
+#include <sys/syscall.h>
+#endif
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
@@ -77,11 +80,16 @@ static void *map_twice(void)
     }
     return nullptr;
 #else
+#if defined(__ANDROID__)
+    int fd = (int)syscall(__NR_memfd_create, "xmen2-arena", 0u);   /* no shm_open on Android */
+    if (fd < 0) return nullptr;
+#else
     char name[64];
     snprintf(name, sizeof name, "/xmen2-arena-%ld", (long)getpid());
     int fd = shm_open(name, O_RDWR | O_CREAT | O_EXCL, 0600);
     if (fd < 0) return nullptr;
     shm_unlink(name);
+#endif
     if (ftruncate(fd, 0x10000) != 0) { close(fd); return nullptr; }
     void *base = mmap((void *)(uintptr_t)XM_ARENA_BASE, 0x20000, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);   /* a hint */
     if (base == MAP_FAILED) { close(fd); return nullptr; }

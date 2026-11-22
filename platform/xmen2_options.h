@@ -37,6 +37,11 @@ typedef struct XmOptions {
                            YM2612 (the original, the default); presentation only */
     int pacing;         /* 1: pictures on the display's refreshes (vsync, platform/native/host_sdl.cpp
                            host_present_refresh); 0: by the clock (the default); presentation only */
+    int hd_textures;    /* 2-4: the picture drawn at that many times the Genesis's resolution, with the PNGs of
+                           the hdtex folder in place of the game's tiles (platform/native/hd.cpp); 0 = off
+                           (the default); presentation only */
+    int hd_dump;        /* 1: the tiles the game draws go to hdtex/_dump, and F8 saves the frame for painting
+                           over (the same file); presentation only */
 } XmOptions;
 
 extern XmOptions g_opt;

@@ -26,6 +26,7 @@ add_executable(XMen2Native
     "${CMAKE_SOURCE_DIR}/platform/native/sound2.cpp"
     "${CMAKE_SOURCE_DIR}/platform/native/sample_retime.cpp"
     "${CMAKE_SOURCE_DIR}/platform/native/capture.cpp"
+    "${CMAKE_SOURCE_DIR}/platform/native/hd.cpp"
     # the sound machines' chips: the engine's YM2612 and SN76489 wrappers, each machine's compiled
     # through its own file. Never the engine's files themselves: MSBuild would then credit everything
     # a copy reads after including one to that source, and an engine change rebuilt no copy.
@@ -68,6 +69,7 @@ target_include_directories(XMen2Native PRIVATE
     "${CMAKE_SOURCE_DIR}/game/runtime"
     "${CMAKE_SOURCE_DIR}/platform"
     "${CMAKE_SOURCE_DIR}/platform/native"
+    "${CMAKE_SOURCE_DIR}/platform/native/external/stb"
     "${CMAKE_BINARY_DIR}/native")
 target_link_libraries(XMen2Native PRIVATE SDL2::SDL2)
 if(WIN32)
@@ -80,6 +82,8 @@ endif()
 set(XMEN2_IMGUI "${CMAKE_SOURCE_DIR}/platform/native/external/imgui")
 target_sources(XMen2Native PRIVATE
     "${CMAKE_SOURCE_DIR}/platform/native/launcher.cpp"
+    "${CMAKE_SOURCE_DIR}/platform/native/desktop_menu.cpp"   # the Android start menu on the PC
+    "${CMAKE_SOURCE_DIR}/platform/native/android_menu_ui.cpp"
     "${XMEN2_IMGUI}/imgui.cpp" "${XMEN2_IMGUI}/imgui_draw.cpp" "${XMEN2_IMGUI}/imgui_tables.cpp"
     "${XMEN2_IMGUI}/imgui_widgets.cpp" "${XMEN2_IMGUI}/backends/imgui_impl_sdl2.cpp"
     "${XMEN2_IMGUI}/backends/imgui_impl_sdlrenderer2.cpp")

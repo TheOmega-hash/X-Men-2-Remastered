@@ -91,6 +91,9 @@ path = C:\Games\xmen2.bin
 | `sample_smooth=1` | The default: between one of those samples' values and the next, the chip gets a straight line, a value at each of its own samples, where the cartridge holds each value until the next (a stair-step, whose steps add high frequencies). `0` holds them. With `sample_retime=0` too, the lines lead to the values at the times the driver writes them |
 | `fm_chip=ym3438` | The FM sound (music, effects and samples) on the YM3438, the later version of the Mega Drive's sound chip, which has no DAC "ladder" distortion. The distortion is clearest in quiet passages. The default, `ym2612`, is the cartridge's YM2612 |
 
+| `hd_textures=4` | The picture at 2, 3 or 4 times the Genesis's resolution, with your own PNG art for the game's 8x8 tiles from the `hdtex` folder beside the program (the original's pixels, enlarged, where there is none). The game, the 16:9 view and `high_fps` are unchanged. See [docs/HD_TEXTURES.md](docs/HD_TEXTURES.md) |
+| `hd_dump=1` | For making that art: the tiles the game draws are saved to `hdtex/_dump`, and F8 saves the frame on the screen, with where each pixel's tile is, to `hdtex/_snap` to paint over; `tools/hdtex.py` turns the painting back into the tile PNGs |
+
 `XMen2.exe --options --json` lists them.
 
 ## Online
@@ -98,7 +101,7 @@ path = C:\Games\xmen2.bin
 Rollback netplay for two to four players, each on their own machine with their own ROM file.
 The host (seat 0) chooses the options that change the game, and every seat plays with them.
 The picture and sound options (`high_fps`, the 16:9 view, `music_voices`, `sample_retime`,
-`sample_smooth`, `fm_chip`) are each seat's own,
+`sample_smooth`, `fm_chip`, `hd_textures`) are each seat's own,
 except that with the host's `widescreen_gameplay=1` the 16:9 view is the host's too (F10 is off).
 
 There is no lobby or server: one player hosts, and the others connect to the host's address.
@@ -175,7 +178,7 @@ byte-matching disassembly that is also the hub of the project:
    instrumented emulator.
 2. A static recompilation to C on
    [segagenesisrecomp](https://github.com/mstan/segagenesisrecomp) (this repo pins a fork,
-   [crabsmack/segagenesisrecomp](https://github.com/crabsmack/segagenesisrecomp)),
+   [TheOmega-hash/segagenesisrecomp](https://github.com/TheOmega-hash/segagenesisrecomp), branch `xmen2-hd`, itself forked from crabsmack/segagenesisrecomp),
    frame-identical to the emulator.
 3. The original compiler identified and run: Apple MPW C 3.3, under an MPW emulator.
 4. Hand-written, readable C for the whole game: 3,164 functions (the disassembly's 3,621,

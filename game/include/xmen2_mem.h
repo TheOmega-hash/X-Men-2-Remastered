@@ -332,6 +332,19 @@ struct bptr<void> {
     bptr &operator=(void *p) { v = addr(p); return *this; }
     bptr &operator=(decltype(nullptr)) { v = 0u; return *this; }
     bptr &operator=(int null) { if (null) fatal("pointer = %d", null); v = 0u; return *this; }   /* p = 0 */
+    /* comparisons by the stored address (clang finds the two conversions above ambiguous) */
+    friend bool operator==(const bptr &a, const bptr &b) { return a.raw() == b.raw(); }
+    friend bool operator!=(const bptr &a, const bptr &b) { return a.raw() != b.raw(); }
+    friend bool operator==(const bptr &a, int n) { return a.raw() == (uint32_t)n; }
+    friend bool operator!=(const bptr &a, int n) { return a.raw() != (uint32_t)n; }
+    friend bool operator==(const bptr &a, const void *p) { return a.get() == p; }
+    friend bool operator!=(const bptr &a, const void *p) { return a.get() != p; }
+    friend bool operator==(const void *p, const bptr &a) { return a.get() == p; }
+    friend bool operator!=(const void *p, const bptr &a) { return a.get() != p; }
+    friend bool operator==(const bptr &a, void *p) { return a.get() == p; }
+    friend bool operator!=(const bptr &a, void *p) { return a.get() != p; }
+    friend bool operator==(void *p, const bptr &a) { return a.get() == p; }
+    friend bool operator!=(void *p, const bptr &a) { return a.get() != p; }
 };
 
 /* ---- calls into 68000 code (xmen2_bridge.cpp, generated) ------------------- */

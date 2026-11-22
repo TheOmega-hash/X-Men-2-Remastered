@@ -10,6 +10,25 @@
  * (The frame's record is looked up and never used.) */
 #include "xmen2.h"
 
+#if defined(XMEN2_NATIVE)
+#ifdef __cplusplus
+extern "C"
+#endif
+int hd_pose_force(int *bank, int *frame, int tile0, int tiles);	/* XMEN2_POSE_SWEEP (platform/native/hd.cpp) */
+#ifdef __cplusplus
+extern "C"
+#endif
+void hd_pose_log(long def, int frame, int tile0, int tiles);	/* XMEN2_POSE_LOG */
+#ifdef __cplusplus
+extern "C"
+#endif
+void hd_player_draw(int x, int y, int flags, long def, int frame, int tile0);	/* whole-character HD overlay (hd.cpp) */
+#ifdef __cplusplus
+extern "C"
+#endif
+void hd_obj_draw(int x, int y, int flags, long def, int frame, int type, int tile_lo, int tile_hi);
+#endif
+
 void XPlayer_Draw(register XPlayer *self)
 {
 	SprInst *spr;
@@ -26,6 +45,22 @@ void XPlayer_Draw(register XPlayer *self)
 		}
 		if (self->flags6 & 0x40 && (g_LevelFrame & 1) == 0)
 			return;
+#if defined(XMEN2_NATIVE)
+		if (self == &g_Player1)
+			hd_pose_log((long)spr->def.raw(), (int)spr->frame, spr->tileBase, spr->tileCount);
+		{
+			int bank, fr;
+			if (self == &g_Player1 && hd_pose_force(&bank, &fr, spr->tileBase, spr->tileCount)) {	/* pose sweep: this frame */
+				void *d = bank ? CODEPTR(Art_PlayerSpr3) : CODEPTR(Art_EvilWolverineSpr);
+				if (spr->def != d || spr->frame != fr || spr->uploaded != fr) {
+					spr->def = d;
+					spr->frame = (u8)fr;
+					spr->flags &= ~0x20;
+					spr->uploaded = 0xFF;
+				}
+			}
+		}
+#endif
 		if ((spr->flags & 0x20) == 0)
 			Spr_UploadFrame18(spr);
 		frame = spr->uploaded;
@@ -37,6 +72,11 @@ void XPlayer_Draw(register XPlayer *self)
 				? ((self->y - self->animDist) >> 8) - g_CameraY : (self->y >> 8) - g_CameraY;
 
 #if defined(XMEN2_NATIVE)
+			if (self == &g_Player1)
+				hd_player_draw(x, y, (int)spr->flags, (long)spr->def.raw(), (int)frame, (int)spr->tileBase);
+			else	/* other players' and enemies' (XPLAYER class) pictures: like any object */
+				hd_obj_draw(x, y, (int)spr->flags, (long)spr->def.raw(), (int)frame, 0x18, (int)spr->tileBase,
+					(int)spr->tileBase + (u8)rec->tileCount - 1);
 			if (WS)	/* phase 6, 16:9: pieces reach past the box test; clip them to the wide view */
 				Spr_EmitStreamClip(spr, x + 0x80, y + 0x80, self->spr.tileBase);
 			else

@@ -2,6 +2,10 @@
  * 9 lives each (NATIVE: the lives option's count), and the first stage (g_ScnSiberiaB1) as the next scene. */
 #include "xmen2.h"
 
+#if defined(XMEN2_NATIVE)
+int g_StartCharPending;	/* the start_char option at a later stage: the first player select takes it (Cerebro_Run) */
+#endif
+
 void Game_ResetPlayers(void)
 {
 	g_P1Health = 0;
@@ -18,6 +22,7 @@ void Game_ResetPlayers(void)
 	if (g_opt.players > 2)
 		P34_ResetPlayers();	/* phase 7: players 3 and 4 the same */
 	g_SceneIndex = plat_first_scene(g_ScnSiberiaB1);	/* the start_stage option (or --scene, XMEN2_DEBUG_SCENE) */
+	g_StartCharPending = g_opt.start_char && g_SceneIndex > 0;	/* chosen before the game (the Android menu): no select for it */
 #define CEREBRO_SCREEN(n)	(g_SceneTable[n].name[0] == 'C' && g_SceneTable[n].name[1] == 'e')	/* "CerebroScreen ..." */
 	if (g_SceneIndex > 0 && !CEREBRO_SCREEN(g_SceneIndex) && !CEREBRO_SCREEN(g_SceneIndex - 1)) {
 		/* ... at a stage with no select before it (SentinelsB2, after SentinelsA1; a "CerebroScreen"

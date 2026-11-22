@@ -38,7 +38,7 @@ endif()
 # ---------------------------------------------------------------------------
 # X-Men 2: Clone Wars, statically recompiled with segagenesisrecomp.
 #
-# Engine: the pinned segagenesisrecomp submodule (fork crabsmack/segagenesisrecomp),
+# Engine: the pinned segagenesisrecomp submodule (fork TheOmega-hash/segagenesisrecomp, branch xmen2-hd),
 # or GENESIS_RECOMP_ROOT for engine development. Game-owned inputs live in game/:
 # game.toml + the discovery files tools/sync_disasm.py generates from the pinned
 # xmen2disasm submodule, the GameSpec (xmen2_spec.c), and the ROM (gitignored,

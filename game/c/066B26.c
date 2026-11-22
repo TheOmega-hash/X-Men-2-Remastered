@@ -18,6 +18,26 @@
  * and the players' health comes back from g_P1Health / g_P2Health. */
 #include "xmen2.h"
 
+#if defined(XMEN2_NATIVE)
+extern int g_StartCharPending;
+/* the start_char option at a later stage: player 1 comes in as that character, as the select would make him */
+static void Player1_TakeStartChar(void)
+{
+	g_P1CharIndex = (s8)(g_opt.start_char - 1);
+	g_P1Health = 0x700;
+	g_Player1.flags = 0xC000;
+	switch (g_P1CharIndex) {
+	case 0: g_Player1.cls = CLASS(Tbl_Beast_vtable); break;
+	case 1: g_Player1.cls = CLASS(Tbl_Cyclops_vtable); break;
+	case 2: g_Player1.cls = CLASS(Tbl_Gambit_vtable); break;
+	case 3: g_Player1.cls = CLASS(Tbl_Nightcrawler_vtable); break;
+	case 4: g_Player1.cls = CLASS(Tbl_Psylocke_vtable); break;
+	case 6: g_Player1.cls = CLASS(Tbl_Magneto_vtable); break;
+	default: g_P1CharIndex = 5; g_Player1.cls = CLASS(Tbl_Wolverine_vtable); break;
+	}
+}
+#endif
+
 #define g_CerebroIntro		(*(s16 *)g_SceneVar3B0C)	/* scene variable: play the intro first */
 #define g_CerebroSelect		(*(s16 *)g_SceneVar3B0A)	/* scene variable: run the player select after the text */
 #define g_CerebroScript		(*(PTR(void) *)g_SceneVar3B14)	/* scene variable: the text script (0: none) */
@@ -186,6 +206,12 @@ void Cerebro_Run(void)
 #if defined(XMEN2_NATIVE)
 		if (g_opt.players > 2)
 			P34_BeforeSelect();	/* phase 7: players 3 and 4 the same */
+#endif
+#if defined(XMEN2_NATIVE)
+		if (g_StartCharPending) {	/* the character chosen before the game: straight in */
+			g_StartCharPending = 0;
+			Player1_TakeStartChar();
+		} else
 #endif
 		PlayerSelect_Run();
 		Snd_StopAll();

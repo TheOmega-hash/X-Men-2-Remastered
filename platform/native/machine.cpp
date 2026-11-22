@@ -32,6 +32,7 @@ extern "C" {
 #include <stddef.h>
 #include <vector>
 
+#include "hd.h"
 #include "native.h"
 #include "sample_retime.h"
 #include "state.h"
@@ -814,6 +815,16 @@ static void render_frame(void)
     static uint32_t rowbuf[GVDP_MAX_WIDTH];
     GenesisMachine *m = &g_machine;
     int h = (REG(1) & 0x04) ? ((REG(1) & 0x08) ? 240 : 224) : 192;
+    /* hd_textures (hd.cpp): the renderer also tags each pixel with the tile it came from, and hd_row
+       draws the frame's HD picture beside the 1x one (which is exactly as without it) */
+    uint32_t *tags = (gvdp_interlace_double(&m->vdp) || m->vdp.vram == nullptr) ? nullptr
+                     : hd_frame_begin(h, m->vdp.vram, s_cram_argb);
+    static uint8_t  under_idx[GVDP_MAX_WIDTH];
+    static uint32_t under_tag[GVDP_MAX_WIDTH];
+    gvdp_set_tag_out(tags);
+    gvdp_set_under_out(tags ? under_idx : nullptr, tags ? under_tag : nullptr);
+    if (tags) hd_set_under(under_idx, under_tag);
+    int last_n = 0;
     for (int line = 0; line < h; line++) {
         int dbl = gvdp_interlace_double(&m->vdp);
         for (int sub = 0; sub <= dbl; sub++) {
@@ -823,10 +834,23 @@ static void render_frame(void)
             if (host_palette)
                 memcpy(s_cram_argb + GVDP_HOST_PALETTE_BASE, host_palette, GVDP_HOST_PALETTE_SIZE * sizeof(uint32_t));
             for (int x = 0; x < n; x++) rowbuf[x] = s_cram_argb[idxbuf[x]];
+            if (tags) {
+                static uint32_t before[GVDP_MAX_WIDTH];
+                if (g_opt.widescreen) {   /* the bars: no tile there */
+                    memcpy(before, rowbuf, (size_t)n * sizeof before[0]);
+                    ws_mask_line(row, rowbuf, n);
+                    for (int x = 0; x < n; x++) if (rowbuf[x] != before[x]) tags[x] = 0;
+                }
+                plat_scanline(row, rowbuf, n);
+                hd_row(row, rowbuf, tags, n, s_cram_argb);
+                last_n = n;
+                continue;
+            }
             if (g_opt.widescreen) ws_mask_line(row, rowbuf, n);
             plat_scanline(row, rowbuf, n);
         }
     }
+    if (tags) { gvdp_set_tag_out(nullptr); gvdp_set_under_out(nullptr, nullptr); hd_frame_end(last_n, h); }
 }
 
 /* The Z80's frame: its V-int line for one line, the rest of the frame, then the YM sample clock

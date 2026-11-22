@@ -14,6 +14,10 @@
    unclipped, its x past 511, and the VDP's 9 bits put it into the wide view's left margin. */
 #if defined(XMEN2_NATIVE)
 #define NO_CLIP_OK	!WS &&
+#ifdef __cplusplus
+extern "C"
+#endif
+void hd_obj_draw(int x, int y, int flags, long def, int frame, int type, int tile_lo, int tile_hi);	/* hd.cpp */
 #else
 #define NO_CLIP_OK
 #endif
@@ -42,6 +46,25 @@ void Spr_Draw(SprInst *spr, short x, short y)
 		def = (SprDef *)Vectors;
 	type = def->type;
 	f = SPR_FRAME(def, frame);
+#endif
+#if defined(XMEN2_NATIVE)
+	{	/* hd_textures: which VRAM tiles this frame of this object uses (whole-object HD pictures, hd.cpp) */
+		int lo = 0x7FFF, hi = -1, i;
+		if (type == 0x20) {
+			SprPiecePre *p = (SprPiecePre *)((u8 *)def + (u16)f->pieces);
+			for (i = 0; i < (u8)f->pieceCount; i++, p++) {
+				int t = p->tile & 0x7FF, sz = p->attr & 0xF, nt = ((sz >> 2) + 1) * ((sz & 3) + 1);
+				if (p->attr & 0x4000)	/* not uploaded yet */
+					continue;
+				if (t < lo) lo = t;
+				if (t + nt - 1 > hi) hi = t + nt - 1;
+			}
+		} else if (type == 0x18 || type == 0x19) {
+			lo = tile; hi = tile + (u8)f->tileCount - 1;
+		}
+		if (hi >= lo)
+			hd_obj_draw(x, y, (int)spr->flags, (long)spr->def.raw(), (int)frame, type, lo, hi);
+	}
 #endif
 	if (type == 0x20) {
 		if (spr->firstChild == 0xFF) {
