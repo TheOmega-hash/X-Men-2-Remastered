@@ -1,16 +1,21 @@
-# xmen2-pc
+# X-Men 2 Remastered
 
-**X-Men 2: Clone Wars** (Sega Genesis, 1995) as a native PC game for Windows and Linux,
-built from a complete decompilation, with optional widescreen, high frame rates, two players
-at the full 60 fps, and up to four players, on one PC or online.
+**X-Men 2: Clone Wars** (Sega Genesis, 1995) as a native PC and Android game, built from a
+complete decompilation, with **HD remastered graphics** (redrawn backgrounds, characters,
+enemies and effects), optional widescreen, high frame rates, two players at the full 60 fps,
+and up to four players, on one PC or online.
+
+![Original (1995) and Remastered HD, the same frame](docs/media/compare.jpg)
 
 | | |
 |---|---|
-| ![Magneto's throne room in 16:9](docs/media/magneto.png) | ![Two players in Siberia, in 16:9](docs/media/siberia.png) |
-| ![Four players choosing their characters](docs/media/select.png) | ![Four players in the Savage Land, in 16:9](docs/media/savage-land.png) |
+| ![Magneto's throne room in HD, 16:9](docs/media/magneto.png) | ![Siberia in HD, 16:9](docs/media/siberia.png) |
+| ![The character select in HD](docs/media/select.png) | ![The Savage Land in HD, 16:9](docs/media/savage-land.png) |
 
-*Screenshots from the port at 16:9 (the original is 4:3; its Cerebro screens, like the character
-select, stay 4:3), with one, two and four players.*
+*Screenshots from the port with the HD pack at 16:9 (the original is 4:3; its Cerebro screens,
+like the character select, stay 4:3). The HD art is a separate download, not part of this
+repository; without it the game runs with the original graphics. See
+[docs/HD_TEXTURES.md](docs/HD_TEXTURES.md).*
 
 **You need your own copy of the game.** Nothing of the cartridge is in this repository or
 in the downloads. The port reads the graphics, sound and levels from your ROM file every time
