@@ -6,7 +6,7 @@ enemies and effects), optional widescreen, high frame rates, two players at the 
 and up to four players, on one PC or online.
 
 **[Download the latest release](https://github.com/TheOmega-hash/X-Men-2-Remastered/releases/latest)** ·
-[Trailer](https://youtu.be/HE532Hw9EpQ) · Support the project: **[ko-fi.com/upscale](https://ko-fi.com/upscale)**
+[Trailer](https://youtu.be/HE532Hw9EpQ) · Optional tip: **[ko-fi.com/upscale](https://ko-fi.com/upscale)** (the game is free; nothing is sold or locked behind a donation)
 
 > **Credits.** X-Men 2 Remastered is a fork of **[crabsmack/xmen2-pc](https://github.com/crabsmack/xmen2-pc)**,
 > the native PC port by crabsmack, built from his disassembly
