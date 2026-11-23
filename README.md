@@ -5,6 +5,9 @@ complete decompilation, with **HD remastered graphics** (redrawn backgrounds, ch
 enemies and effects), optional widescreen, high frame rates, two players at the full 60 fps,
 and up to four players, on one PC or online.
 
+**[Download the latest release](https://github.com/TheOmega-hash/X-Men-2-Remastered/releases/latest)** ·
+[Trailer](https://youtu.be/HE532Hw9EpQ) · Support the project: **[ko-fi.com/upscale](https://ko-fi.com/upscale)**
+
 ![Original (1995) and Remastered HD, the same frame](docs/media/compare.jpg)
 
 | | |
