@@ -8,6 +8,12 @@ and up to four players, on one PC or online.
 **[Download the latest release](https://github.com/TheOmega-hash/X-Men-2-Remastered/releases/latest)** ·
 [Trailer](https://youtu.be/HE532Hw9EpQ) · Support the project: **[ko-fi.com/upscale](https://ko-fi.com/upscale)**
 
+> **Credits.** X-Men 2 Remastered is a fork of **[crabsmack/xmen2-pc](https://github.com/crabsmack/xmen2-pc)**,
+> the native PC port by crabsmack, built from his disassembly
+> **[crabsmack/xmen2disasm](https://github.com/crabsmack/xmen2disasm)** with Matthew Stan's recompiler
+> **[mstan/segagenesisrecomp](https://github.com/mstan/segagenesisrecomp)**. This fork adds the HD remaster
+> (texture engine and art pack), the Android port and the start menu; everything else is their work.
+
 ![Original (1995) and Remastered HD, the same frame](docs/media/compare.jpg)
 
 | | |
@@ -32,7 +38,7 @@ it starts, and refuses any file but the USA/Europe cartridge (SHA-1
 
 ## Play
 
-Download the Windows or Linux zip from [Releases](https://github.com/crabsmack/xmen2-pc/releases)
+Download the Windows or Linux zip, or the Android APK, from [Releases](https://github.com/TheOmega-hash/X-Men-2-Remastered/releases)
 (not the source code), unzip it, and start it: no emulator is needed (or [build it yourself](#build-from-source)).
 
 Started with a double-click, it opens the **launcher**: choose your ROM (Browse...), change the
@@ -212,7 +218,7 @@ You need [uv](https://docs.astral.sh/uv/) and the ROM, named by `XMEN2_ROM`
 (Windows: `set XMEN2_ROM=C:\path\to\xmen2.bin`; Linux: `export XMEN2_ROM=/path/to/xmen2.bin`).
 
 ```
-git clone https://github.com/crabsmack/xmen2-pc
+git clone https://github.com/TheOmega-hash/X-Men-2-Remastered xmen2-pc
 cd xmen2-pc
 git submodule update --init --recursive segagenesisrecomp
 uv sync
