@@ -1752,11 +1752,15 @@ static void snow_blend_row(int row, int n, const uint32_t *tags, uint32_t *dst, 
             const SnowDot &d = s_snow_dots[idx];
             std::vector<uint8_t> &A = d.buf ? nearv : farv;
             const float rr = d.rr;
-            int x0 = std::max(0, (int)(d.x - rr - 1)), x1 = std::min(std::min(d.W, (int)rowlen) - 1, (int)(d.x + rr + 1));
+            /* the field is one 4:3 screen wide: repeated sideways, it fills a wider (16:9) row too */
+            for (int rep = -1; rep <= (int)rowlen / std::max(1, d.W) + 1; rep++) {
+            const float cx = d.x + (float)rep * d.W;
+            int x0 = std::max(0, (int)(cx - rr - 1)), x1 = std::min((int)rowlen - 1, (int)(cx + rr + 1));
+            if (x1 < x0) continue;
             int y0 = std::max(row * S, (int)(d.y - rr - 1)), y1 = std::min(std::min(d.H - 1, row * S + S - 1), (int)(d.y + rr + 1));
             for (int py = y0; py <= y1; py++)
                 for (int px = x0; px <= x1; px++) {
-                    float dx = px + 0.5f - d.x, dy = py + 0.5f - d.y;
+                    float dx = px + 0.5f - cx, dy = py + 0.5f - d.y;
                     float d2 = (dx * dx + dy * dy) / (rr * rr);
                     if (d2 >= 1.0f) continue;
                     float t = 1.0f - d2;
@@ -1764,6 +1768,7 @@ static void snow_blend_row(int row, int n, const uint32_t *tags, uint32_t *dst, 
                     uint8_t &o = A[(size_t)(py - row * S) * rowlen + px];
                     o = (uint8_t)std::min(255, o + add);
                 }
+            }
         }
     /* the blizzard's haze: a white veil, thicker in bands that drift with the wind */
     const double t = s_snow_t * 0.02, wx = s_snow_ax * 0.35;
@@ -2817,7 +2822,8 @@ static void hw_capture(void)
     static std::unordered_set<uint64_t> done;
     /* gameplay only (a stage with its art, player 1 on screen): no title, briefing, select or text screens */
     const std::string &scn = s_pos[1].patches.empty() ? s_pos[0].scene : s_pos[1].scene;
-    if ((s_pos[0].patches.empty() && s_pos[1].patches.empty()) || scn.rfind("CerebroScreen", 0) == 0 || !s_pd.valid) return;
+    static const bool cer = getenv("XMEN2_HW_CAPTURE_CEREBRO") != nullptr;   /* the select's portraits instead (tests) */
+    if (cer ? scn.rfind("CerebroScreen", 0) != 0 : ((s_pos[0].patches.empty() && s_pos[1].patches.empty()) || scn.rfind("CerebroScreen", 0) == 0 || !s_pd.valid)) return;
     std::error_code ec; fs::create_directories(dir, ec);
     const GVDP *v = &g_machine.vdp;
     /* the sprite table: its chain of links from sprite 0 */
