@@ -36,6 +36,8 @@ bool menu_ui_need_rom(int ww, int wh, SDL_Texture *bg, const char *status);   /*
 /* the HD pack (hd_pack.cpp): mode 0 the offer, 1 downloading (progress 0..1), 2 failed; bytes: the download's size,
    update: the folder already has art. Returns 0, 1 download, 2 skip/later, 3 cancel */
 int menu_ui_pack(int ww, int wh, SDL_Texture *bg, int mode, long long bytes, bool update, float progress);
+/* a newer release (tag): 0, 1 download (open its page), 2 later */
+int menu_ui_update(int ww, int wh, SDL_Texture *bg, const char *tag);
 bool menu_ui_main(int ww, int wh, MenuUi *s, MenuTexFn tex, const MenuChoice *chars, int nch,
                   const MenuChoice *stages, int nst, const MenuChoice *lives, int nl);   /* true: JOGAR */
 

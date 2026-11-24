@@ -90,5 +90,9 @@ enum MenuText {
     T_PACK_RESUME,
     T_PACK_FAILED,
     T_PACK_CANCEL,
+    T_UPD_LABEL,
+    T_UPD_TITLE,
+    T_UPD_MSG,
+    T_UPD_GET,
     T_COUNT
 };

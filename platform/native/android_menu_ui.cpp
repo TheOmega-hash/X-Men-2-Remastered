@@ -634,6 +634,28 @@ int menu_ui_pack(int ww, int wh, SDL_Texture *bg, int mode, long long bytes, boo
     return r;
 }
 
+int menu_ui_update(int ww, int wh, SDL_Texture *bg, const char *tag)
+{
+    U = wh / 100.0f;
+    const char *msg = tr(T_UPD_MSG);
+    float cw = std::min((float)ww - 2 * std::max(U * 3.5f, ww * 0.03f), U * 100), pad = U * 4.5f;
+    float wrap = cw - 2 * pad, ms = U * 2.9f, mh = tsize(ms, msg, wrap).y;
+    ImDrawList *dl = simple_screen(ww, wh, bg, pad + U * 10 + mh + U * 6 + U * 12 + pad);
+    ImVec2 a = g_card_a, b = g_card_b;
+    float x0 = a.x + pad, x1 = b.x - pad, y = a.y + pad - U * 0.5f;
+    char lab[64];
+    snprintf(lab, sizeof lab, "%s  %s", tr(T_UPD_LABEL), tag ? tag : "");
+    label(dl, ImVec2(x0, y), lab, IM_COL32(255, 196, 40, 255));
+    text(dl, fit(U * 4.4f, tr(T_UPD_TITLE), x1 - x0), ImVec2(x0, y + U * 3.8f), IM_COL32_WHITE, tr(T_UPD_TITLE), 0, true);
+    text(dl, ms, ImVec2(x0, y + U * 10), IM_COL32(190, 198, 220, 255), msg, 0, false, false, wrap);
+    int r = 0;
+    float by = b.y - pad - U * 12, mid = x0 + (x1 - x0) * 0.6f;
+    if (cta(dl, "##upd_get", ImVec2(x0, by), ImVec2(mid - U * 1.5f, b.y - pad), tr(T_UPD_GET), U * 4.2f, (float)ImGui::GetTime(), false)) r = 1;
+    if (ghost(dl, "##upd_later", ImVec2(mid + U * 1.5f, by), ImVec2(x1, b.y - pad), tr(T_PACK_LATER), U * 3.6f)) r = 2;
+    end_screen((float)ww, (float)wh, g_simple_m);
+    return r;
+}
+
 bool menu_ui_main(int ww, int wh, MenuUi *s, MenuTexFn tex, const MenuChoice *chars, int nch,
                   const MenuChoice *stages, int nst, const MenuChoice *lives, int nl)
 {

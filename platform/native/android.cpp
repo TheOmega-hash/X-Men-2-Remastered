@@ -329,6 +329,10 @@ static bool run_menu(std::string *opts)
             if (a == 1) hdpack_download();
             else if (a == 2) hdpack_skip();
             else if (a == 3) hdpack_cancel();
+        } else if (const char *upd = hdpack_app_update()) {   /* a newer release on GitHub */
+            int a = menu_ui_update(ww, wh, bg, upd);
+            if (a == 1) { SDL_OpenURL(hdpack_app_url()); hdpack_app_dismiss(); }
+            else if (a == 2) hdpack_app_dismiss();
         } else if (!rom_present()) {   /* first the player's own copy of the game */
             std::string st = rom_status();
             if (menu_ui_need_rom(ww, wh, bg, st.c_str())) pick_rom();

@@ -119,7 +119,7 @@ bool run(std::string *opts)
             if (e.type == SDL_QUIT || (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_ESCAPE)) quit = true;
             if (e.type == SDL_KEYDOWN && (e.key.keysym.scancode == SDL_SCANCODE_RETURN || e.key.keysym.scancode == SDL_SCANCODE_KP_ENTER)) {
                 int ph = hdpack_phase();
-                if (ph != HDP_OFFER && ph != HDP_DOWNLOADING && ph != HDP_FAILED) play = true;
+                if (ph != HDP_OFFER && ph != HDP_DOWNLOADING && ph != HDP_FAILED && !hdpack_app_update()) play = true;
             }
         }
         ImGui_ImplSDLRenderer2_NewFrame();
@@ -134,6 +134,11 @@ bool run(std::string *opts)
             if (a == 1) hdpack_download();
             else if (a == 2) hdpack_skip();
             else if (a == 3) hdpack_cancel();
+            play = false;
+        } else if (const char *upd = hdpack_app_update()) {   /* a newer release on GitHub */
+            int a = menu_ui_update(ww, wh, nullptr, upd);
+            if (a == 1) { SDL_OpenURL(hdpack_app_url()); hdpack_app_dismiss(); }
+            else if (a == 2) hdpack_app_dismiss();
             play = false;
         } else if (menu_ui_main(ww, wh, &ui, tex, k_chars, (int)(sizeof k_chars / sizeof *k_chars), k_stages,
                          (int)(sizeof k_stages / sizeof *k_stages), k_lives, (int)(sizeof k_lives / sizeof *k_lives)))

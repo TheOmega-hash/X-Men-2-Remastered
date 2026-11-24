@@ -31,3 +31,10 @@ void hdpack_cancel(void);                    /* stops after the current read; th
 float hdpack_progress(void);                 /* 0..1 of hdpack_need_bytes */
 const char *hdpack_error(void);
 void hdpack_skip(void);                      /* the player said no: forget the offer (this start) */
+
+/* the game itself: this build's version, and the newest release on GitHub (asked by hdpack_check's thread) */
+#define XMEN2_REMASTER_VERSION "1.1"
+#define XMEN2_RELEASES_API "https://api.github.com/repos/TheOmega-hash/X-Men-2-Remastered/releases/latest"
+const char *hdpack_app_update(void);         /* the newer release's tag ("v1.2"), or null when this one is current */
+const char *hdpack_app_url(void);            /* its page */
+void hdpack_app_dismiss(void);               /* "later": not again this start */

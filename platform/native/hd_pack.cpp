@@ -301,10 +301,43 @@ std::string base_url() { const char *e = getenv("XMEN2_PACK_URL"); return e && *
 
 void fail(const std::string &why) { { std::lock_guard<std::mutex> l(s_mu); s_err = why; } fprintf(stderr, "[hdpack] %s\n", why.c_str()); s_phase = HDP_FAILED; }
 
+std::string s_app_tag, s_app_url;
+std::atomic<bool> s_app_new{false};
+
+std::vector<int> version_of(const std::string &t)
+{
+    std::vector<int> v; int n = -1;
+    for (char c : t) {
+        if (c >= '0' && c <= '9') n = (n < 0 ? 0 : n * 10) + (c - '0');
+        else if (n >= 0) { v.push_back(n); n = -1; }
+    }
+    if (n >= 0) v.push_back(n);
+    return v;
+}
+
+void check_app_update(const std::string &dl)
+{
+    std::string p = dl + "/app_release.json";
+    std::error_code ec; fs::remove(P(p), ec);
+    if (http_get(XMEN2_RELEASES_API, p, 0) != 0) return;
+    std::ifstream f(P(p), std::ios::binary);
+    std::string js((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    std::string tag = field(js, "tag_name"), url = field(js, "html_url");
+    if (tag.empty() || url.empty()) return;
+    const char *cur = getenv("XMEN2_VERSION_TEST");   /* testing the notice: pretend to be this version */
+    if (!cur || !*cur) cur = XMEN2_REMASTER_VERSION;
+    if (version_of(tag) > version_of(cur)) {
+        { std::lock_guard<std::mutex> l(s_mu); s_app_tag = tag; s_app_url = url; }
+        s_app_new = true;
+        fprintf(stderr, "[hdpack] a newer release: %s (this is %s)\n", tag.c_str(), cur);
+    }
+}
+
 void check_worker()
 {
     std::error_code ec;
     fs::create_directories(P(s_dir + "/.dl"), ec);
+    check_app_update(s_dir + "/.dl");
     std::string mpath = s_dir + "/.dl/manifest.json";
     fs::remove(P(mpath), ec);
     int rc = http_get(base_url() + "manifest.json", mpath, 0);
@@ -411,3 +444,7 @@ float hdpack_progress(void)
     long long part = cur.empty() ? 0 : std::max(0LL, file_size(cur));
     return (float)std::min(1.0, (double)(s_done + part) / (double)need);
 }
+
+const char *hdpack_app_update(void) { return s_app_new ? s_app_tag.c_str() : nullptr; }
+const char *hdpack_app_url(void) { return s_app_url.c_str(); }
+void hdpack_app_dismiss(void) { s_app_new = false; }
