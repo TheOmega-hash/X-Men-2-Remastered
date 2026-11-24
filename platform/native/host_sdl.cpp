@@ -205,8 +205,12 @@ int host_open(const char *title)
     if (const char *t = getenv("XMEN2_DISPLAY_TEST"))   /* testing: W,H,HZ in place of the display's */
         if (sscanf(t, "%d,%d,%d", &dm.w, &dm.h, &dm.refresh_rate) != 3) dm = SDL_DisplayMode{};
     options_detect_display(dm.w, dm.h, dm.refresh_rate, true);
-    s_win = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, (g_opt.widescreen ? 400 : 320) * 3,
-                             224 * 3, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+    int ws = 3;   /* 3x the picture, less on a small screen (a 1280x720 laptop) so the whole window fits */
+    SDL_Rect usable;
+    if (SDL_GetDisplayUsableBounds(0, &usable) == 0)
+        while (ws > 1 && ((g_opt.widescreen ? 400 : 320) * ws > usable.w - 20 || 224 * ws > usable.h - 50)) ws--;
+    s_win = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, (g_opt.widescreen ? 400 : 320) * ws,
+                             224 * ws, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
     if (!s_win) { fprintf(stderr, "[native] SDL window: %s\n", SDL_GetError()); return 0; }
     if (getenv("XMEN2_FULLSCREEN")) SDL_SetWindowFullscreen(s_win, SDL_WINDOW_FULLSCREEN_DESKTOP);   /* as F11 (measuring) */
     if (!make_renderer()) return 0;

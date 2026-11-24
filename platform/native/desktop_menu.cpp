@@ -10,6 +10,7 @@
 #include "imgui_impl_sdlrenderer2.h"
 #include "stb_image.h"
 #include <SDL.h>
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -79,7 +80,14 @@ bool run(std::string *opts)
         fclose(f);
     }
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
-    SDL_Window *win = SDL_CreateWindow("X-Men 2 HD", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1600, 900,
+    int mw = 1600, mh = 900;
+    SDL_Rect usable;
+    if (SDL_GetDisplayUsableBounds(0, &usable) == 0) {   /* a small screen (a 1366x768 laptop): what fits, still 16:9 */
+        mw = std::min(mw, usable.w - 20);
+        mh = std::min(mh, usable.h - 50);
+        if (mw * 9 > mh * 16) mw = mh * 16 / 9; else mh = mw * 9 / 16;
+    }
+    SDL_Window *win = SDL_CreateWindow("X-Men 2 HD", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, mw, mh,
                                        SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
     SDL_Renderer *r = win ? SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC) : nullptr;
     if (!r) return false;
