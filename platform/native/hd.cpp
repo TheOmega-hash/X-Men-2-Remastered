@@ -531,6 +531,69 @@ static const CharOverlay *overlay_get(int bank, int frame)
     return &o;
 }
 
+/* ---- smoother animation (11/2026): in-between pictures on the way to the next pose ---------------------------------
+   <pack>/_tween/<dir>/next.txt, lines "A B H K": after pose A comes pose B, A lasts H game frames (steadily), K pictures
+   between them, <pack>/_tween/<dir>/A_B_k.png + .txt (k = 1..K, the overlay format). While A shows, t frames into it,
+   the picture floor(t * (K + 1) / H) is drawn (0 = A itself). A pose the table does not know, or a jump to another pose,
+   shows as before. <dir>: wolverine_b<bank> or the object pictures' folder. XMEN2_TWEEN=0: off. XMEN2_ANIM_LOG: every
+   pose change of player 1 on stderr ("[anim] dir A B frames_held"), the table's source (_tools/tween_table.py). */
+static std::string spr_dir_of(long def, uint64_t *base);
+static bool ovl_load(const std::string &base, CharOverlay &o)
+{
+    FILE *f = fopen((base + ".txt").c_str(), "r");
+    int scale = 0, aiu = 0, aiv = 0;
+    bool got = f && fscanf(f, "%d %d %d", &scale, &aiu, &aiv) == 3;
+    if (f) fclose(f);
+    std::vector<uint32_t> img; int w = 0, h = 0;
+    if (!got || scale < 1 || !read_rgba(base + ".png", w, h, img)) return false;
+    const int S = hd_scale();
+    if (scale == S) { o.w = w; o.h = h; o.aiu = aiu; o.aiv = aiv; o.px = std::move(img); }
+    else {
+        o.w = std::max(1, w * S / scale); o.h = std::max(1, h * S / scale); o.aiu = aiu * S / scale; o.aiv = aiv * S / scale;
+        o.px.resize((size_t)o.w * o.h);
+        for (int y = 0; y < o.h; y++) for (int x = 0; x < o.w; x++) o.px[(size_t)y * o.w + x] = img[(size_t)(y * scale / S) * w + x * scale / S];
+    }
+    o.ok = true;
+    return true;
+}
+struct TweenNext { int b, h, k; };
+static std::string s_tw_for = "\x01";                                          /* the pack the tables were read for */
+static std::unordered_map<std::string, std::unordered_map<int, TweenNext>> s_tw_next;
+static std::unordered_map<std::string, CharOverlay> s_tw_ovl;
+static std::string s_an_dir;                                                   /* player 1's pose now and since when */
+static int s_an_frame = -1;
+static uint64_t s_an_start;
+static const std::unordered_map<int, TweenNext> &tween_table(const std::string &dir)
+{
+    if (s_tw_for != s_dir) { s_tw_for = s_dir; s_tw_next.clear(); s_tw_ovl.clear(); }
+    auto it = s_tw_next.find(dir);
+    if (it != s_tw_next.end()) return it->second;
+    auto &t = s_tw_next[dir];
+    if (FILE *f = fopen((s_dir + "/_tween/" + dir + "/next.txt").c_str(), "r")) {
+        int a, b, h, k;
+        while (fscanf(f, "%d %d %d %d", &a, &b, &h, &k) == 4) if (h > 0 && k > 0 && k < 16) t[a] = TweenNext{ b, h, k };
+        fclose(f);
+    }
+    return t;
+}
+static const CharOverlay *tween_pose(const std::string &dir, int frame, const CharOverlay *ov)
+{
+    static const bool off = getenv("XMEN2_TWEEN") && !strcmp(getenv("XMEN2_TWEEN"), "0");
+    if (off || !ov || dir.empty()) return ov;
+    const auto &t = tween_table(dir);
+    auto it = t.find(frame);
+    if (it == t.end()) return ov;
+    const TweenNext &n = it->second;
+    const uint64_t held = machine_frame_no() - s_an_start;
+    const int k = (int)(held * (uint64_t)(n.k + 1) / (uint64_t)n.h);
+    if (k < 1 || k > n.k) return ov;
+    char name[96];
+    snprintf(name, sizeof name, "/_tween/%s/%d_%d_%d", dir.c_str(), frame, n.b, k);
+    auto ot = s_tw_ovl.find(name);
+    if (ot == s_tw_ovl.end()) { ot = s_tw_ovl.emplace(name, CharOverlay{}).first; ovl_load(s_dir + name, ot->second); }
+    return ot->second.ok ? &ot->second : ov;
+}
+
 /* player 1's hero by his animation banks (0 Beast .. 6 Magneto, Player_CharIndexOf's order), -1 unknown: the touch icons */
 static int s_p1_hero = -1;
 extern "C" int hd_p1_hero(void) { return s_p1_hero; }
@@ -561,6 +624,19 @@ extern "C" void hd_player_draw(int x, int y, int flags, long def, int frame, int
     int bank = def == 0x1A3654 ? 1 : def == 0x197C44 ? 0 : -1;
     s_pd.ov = (bank >= 0 && frame >= 0 && frame < 255 && s_pose_bank < 0) ? overlay_get(bank, frame) : nullptr;
     if (!s_pd.ov && s_pose_bank < 0 && frame >= 0 && frame < 255) s_pd.ov = spr_overlay(def, frame);   /* any other hero: the object pictures */
+    {   /* the pose and since when; then the in-between picture on the way to the next one */
+        std::string dir;
+        if (bank >= 0) dir = "wolverine_b" + std::to_string(bank);
+        else if (hero_of_def(def) >= 0) { uint64_t sb; dir = spr_dir_of(def, &sb); }
+        const uint64_t now = machine_frame_no();
+        if (dir != s_an_dir || frame != s_an_frame) {
+            static const bool log = getenv("XMEN2_ANIM_LOG") != nullptr;
+            if (log && dir == s_an_dir && !dir.empty() && s_an_frame >= 0)
+                fprintf(stderr, "[anim] %s %d %d %llu\n", dir.c_str(), s_an_frame, frame, (unsigned long long)(now - s_an_start));
+            s_an_dir = dir; s_an_frame = frame; s_an_start = now;
+        }
+        if (s_pose_bank < 0) s_pd.ov = tween_pose(dir, frame, s_pd.ov);
+    }
     { static int dbg = 0; if (getenv("XMEN2_OVL_DEBUG") && dbg++ < 6) fprintf(stderr, "[ovl] def=%lx bank=%d frame=%d ov=%p dir=%s x=%d y=%d flags=%x\n", def, bank, frame, (const void *)s_pd.ov, s_dir.c_str(), x, y, flags & 255); }
 }
 
