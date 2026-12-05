@@ -76,6 +76,13 @@ if(WIN32)
     target_link_libraries(XMen2Native PRIVATE comdlg32 dwmapi)   # host_sdl.cpp's ROM picker, XMEN2_PRESENT_TRACE
 endif()
 
+# libwebp 1.5.0's decoder (vendored, BSD; external/libwebp/README.xmen2.txt): hd.cpp reads the HD maps in WebP
+# (8x smaller than PNG). Only the decoder's files are in the folder (makefile.unix DEC/DSP_DEC/UTILS_DEC).
+set(XMEN2_WEBP "${CMAKE_SOURCE_DIR}/platform/native/external/libwebp")
+file(GLOB XMEN2_WEBP_SRC "${XMEN2_WEBP}/src/dec/*.c" "${XMEN2_WEBP}/src/dsp/*.c" "${XMEN2_WEBP}/src/utils/*.c")
+target_sources(XMen2Native PRIVATE ${XMEN2_WEBP_SRC})
+target_include_directories(XMen2Native PRIVATE "${XMEN2_WEBP}")
+
 # The launcher (platform/native/launcher.cpp, GitHub issue #1): Dear ImGui v1.92.9b (vendored, MIT) on SDL2's
 # renderer, and its two fonts (Karla, SIL OFL 1.1; Roboto Medium, Apache 2.0) built into the program as byte
 # arrays, written here at configure time (launcher_fonts.h in the build's native/).

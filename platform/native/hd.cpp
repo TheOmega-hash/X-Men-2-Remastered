@@ -32,12 +32,15 @@
 #include <atomic>
 #include <functional>
 #include <vector>
+#include <fstream>
+#include <iterator>
 
 #define STBI_WINDOWS_UTF8
 #define STBIW_WINDOWS_UTF8
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image.h"
+#include "src/webp/decode.h"
 #include "stb_image_write.h"
 
 extern "C" {
@@ -1468,7 +1471,7 @@ static std::string scene_name(void)
 /* World-position art: patches are keyed by the complete foreground map hash. Coordinates
    are in the exported map, not screen or wrapped VDP coordinates. The reference crop supplies
    the original color for palette fades. A mismatching live tile is deliberately left alone. */
-struct PositionPatch { int x, y, w, h, scale; std::vector<uint32_t> art, ref; bool ref1x = false;
+struct PositionPatch { int x, y, w, h, scale; std::vector<uint32_t> art, ref; bool ref1x = false, piece = false;   /* piece: one of a WebP map's pieces */
     std::vector<int32_t> fill; std::vector<uint8_t> lamp; };   /* lamp (1x): a small steady light of the map (a light source in fx) */   /* fill (1x): for a small hole, the 1x pixel whose art it shows (-1: the sky, the backdrop) */   /* ref1x: the reference at the map's own size (less memory) */
 struct PositionPlane { std::vector<PositionPatch> patches; std::string id; uint32_t map=0, defs=0; int w=0, h=0, attr=0;
     std::string scene, missing; std::vector<uint16_t> cells; bool cerebro = false;   /* Cerebro: its face always drawn from the art */
@@ -1479,12 +1482,65 @@ static bool s_position_root_checked, s_position_root;
 
 static bool read_rgba(const std::string &path, int &w, int &h, std::vector<uint32_t> &out)
 {
+    if (path.size() > 5 && path.compare(path.size() - 5, 5, ".webp") == 0) {   /* a map in WebP (libwebp's decoder):
+                                                                                   decoded straight into ARGB words (BGRA bytes) */
+        std::ifstream f(fs::u8path(path), std::ios::binary);
+        if (!f) return false;
+        std::vector<uint8_t> data((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        if (!WebPGetInfo(data.data(), data.size(), &w, &h) || w <= 0 || h <= 0) return false;
+        out.resize((size_t)w * h);
+        return WebPDecodeBGRAInto(data.data(), data.size(), (uint8_t *)out.data(), out.size() * 4, w * 4) != nullptr;
+    }
     int c; unsigned char *p = stbi_load(path.c_str(), &w, &h, &c, 4);
     if (!p || w <= 0 || h <= 0) { if (p) stbi_image_free(p); return false; }
     out.resize((size_t)w * h);
     for (size_t i = 0; i < out.size(); ++i)
         out[i] = (uint32_t)p[i*4+3]<<24 | (uint32_t)p[i*4]<<16 | (uint32_t)p[i*4+1]<<8 | p[i*4+2];
     stbi_image_free(p); return true;
+}
+
+/* a map in WebP comes in pieces (WebP's limit is 16383 px): the pieces of one scale are joined back into one patch
+   before the work on the art (holes, sky, lamps), which then sees the map exactly as the single PNG it was made from */
+static void join_pieces(std::vector<PositionPatch> &raw)
+{
+    std::map<int, std::vector<size_t>> by_scale;
+    for (size_t i = 0; i < raw.size(); i++) if (raw[i].piece) by_scale[raw[i].scale].push_back(i);
+    std::vector<PositionPatch> joined;
+    std::vector<uint8_t> used(raw.size(), 0);
+    for (auto &kv : by_scale) {
+        const int S = kv.first;
+        if (kv.second.size() < 2) continue;
+        int x0 = 1 << 30, y0 = 1 << 30, x1 = 0, y1 = 0;   /* the box in 1x pixels */
+        for (size_t i : kv.second) {
+            const PositionPatch &q = raw[i];
+            x0 = std::min(x0, q.x); y0 = std::min(y0, q.y); x1 = std::max(x1, q.x + q.w / S); y1 = std::max(y1, q.y + q.h / S);
+        }
+        PositionPatch j{}; j.x = x0; j.y = y0; j.scale = S; j.w = (x1 - x0) * S; j.h = (y1 - y0) * S; j.ref1x = S != 1;
+        const int W1 = x1 - x0;
+        j.art.assign((size_t)j.w * j.h, 0);
+        j.ref.assign(j.ref1x ? (size_t)W1 * (y1 - y0) : (size_t)j.w * j.h, 0);
+        for (size_t i : kv.second) {
+            PositionPatch &q = raw[i];
+            const int ox = (q.x - x0) * S, oy = (q.y - y0) * S, qw1 = q.w / S, qh1 = q.h / S;
+            for (int yy = 0; yy < q.h; yy++)
+                std::copy(q.art.begin() + (size_t)yy * q.w, q.art.begin() + (size_t)(yy + 1) * q.w, j.art.begin() + (size_t)(oy + yy) * j.w + ox);
+            if (j.ref1x)
+                for (int yy = 0; yy < qh1; yy++)
+                    for (int xx = 0; xx < qw1; xx++)
+                        j.ref[(size_t)(q.y - y0 + yy) * W1 + (q.x - x0 + xx)] = q.ref1x ? q.ref[(size_t)yy * qw1 + xx] : q.ref[(size_t)(yy * S) * q.w + xx * S];
+            else
+                for (int yy = 0; yy < q.h; yy++)
+                    std::copy(q.ref.begin() + (size_t)yy * q.w, q.ref.begin() + (size_t)(yy + 1) * q.w, j.ref.begin() + (size_t)(oy + yy) * j.w + ox);
+            std::vector<uint32_t>().swap(q.art); std::vector<uint32_t>().swap(q.ref);   /* the piece's memory back at once */
+            used[i] = 1;
+        }
+        joined.push_back(std::move(j));
+    }
+    if (joined.empty()) return;
+    std::vector<PositionPatch> out;
+    for (size_t i = 0; i < raw.size(); i++) if (!used[i]) out.push_back(std::move(raw[i]));
+    for (auto &j : joined) out.push_back(std::move(j));
+    raw.swap(out);
 }
 
 static void position_begin_plane(bool fg)
@@ -1549,13 +1605,15 @@ static void position_begin_plane(bool fg)
     pos.home.clear();
     for (int i = 0; i < w * h; ++i) pos.home.emplace(pos.cells[(size_t)i], i);
     auto load = [dir, w, h, id]() {
-        std::vector<PositionPatch> v;
+        std::vector<PositionPatch> v, raw;
         std::error_code ec2;
         for (const auto &entry : fs::directory_iterator(dir, ec2)) {
             if (!entry.is_regular_file()) continue;
             std::string name = entry.path().filename().string();
             int x, y, scale, used = 0;
-            if (sscanf(name.c_str(), "%d_%d_%d.png%n", &x, &y, &scale, &used) != 3 || used != (int)name.size() || scale < 1 || scale > 8 || x < 0 || y < 0) continue;
+            if ((sscanf(name.c_str(), "%d_%d_%d.png%n", &x, &y, &scale, &used) != 3 || used != (int)name.size()) &&
+                (used = 0, sscanf(name.c_str(), "%d_%d_%d.webp%n", &x, &y, &scale, &used) != 3 || used != (int)name.size())) continue;   /* a piece of the map */
+            if (scale < 1 || scale > 8 || x < 0 || y < 0) continue;
             PositionPatch p{}; p.x=x; p.y=y; p.scale=scale;
             int rw, rh;
             if (!read_rgba(entry.path().string(), p.w, p.h, p.art) ||
@@ -1564,6 +1622,12 @@ static void position_begin_plane(bool fg)
                 fprintf(stderr, "[hd] invalid position patch %s\n", entry.path().string().c_str()); continue;
             }
             p.ref1x = rw * scale == p.w && rw != p.w;
+            p.piece = name.size() > 5 && name.compare(name.size() - 5, 5, ".webp") == 0;
+            raw.push_back(std::move(p));
+        }
+        join_pieces(raw);
+        for (PositionPatch &p : raw) {
+            const int x = p.x, y = p.y, scale = p.scale;
             {   /* small holes: transparent 1x pixels with opaque art within 6 px on both sides (left/right or up/down) */
                 const int W1 = p.w / scale, H1 = p.h / scale, R = 6;
                 auto opaque = [&](int xx, int yy) {

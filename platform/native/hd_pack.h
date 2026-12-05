@@ -19,8 +19,9 @@ enum HdPackPhase {
     HDP_OFFLINE       /* no manifest (no network, no release): play with what is there */
 };
 
-/* the latest release's files, e.g. https://github.com/<owner>/<repo>/releases/latest/download/ */
-#define HDPACK_URL "https://github.com/TheOmega-hash/xmen2-hd-pack/releases/latest/download/"
+/* the pack's release files. pack-v2 (v1.4 on): the maps in WebP pieces, which builds before v1.4 cannot read, so they keep
+   the release marked latest (pack-v1, PNG) and this build asks for its own tag */
+#define HDPACK_URL "https://github.com/TheOmega-hash/xmen2-hd-pack/releases/download/pack-v2/"
 
 void hdpack_check(const std::string &dir);   /* starts the check (once); dir = the hdtex folder */
 int hdpack_phase(void);                      /* HdPackPhase */
@@ -33,7 +34,7 @@ const char *hdpack_error(void);
 void hdpack_skip(void);                      /* the player said no: forget the offer (this start) */
 
 /* the game itself: this build's version, and the newest release on GitHub (asked by hdpack_check's thread) */
-#define XMEN2_REMASTER_VERSION "1.3"
+#define XMEN2_REMASTER_VERSION "1.4"
 #define XMEN2_RELEASES_API "https://api.github.com/repos/TheOmega-hash/X-Men-2-Remastered/releases/latest"
 const char *hdpack_app_update(void);         /* the newer release's tag ("v1.2"), or null when this one is current */
 const char *hdpack_app_url(void);            /* its page */
